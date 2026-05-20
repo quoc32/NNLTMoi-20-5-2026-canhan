@@ -7,6 +7,9 @@ const { connectDB, sequelize } = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
 const courseRoutes = require('./routes/courseRoutes');
+const cartRoutes = require('./routes/cartRoutes');
+const orderRoutes = require('./routes/orderRoutes');
+const { autoConfirmPendingOrders } = require('./services/orderService');
 
 // Import Models (Ensures associations are registered)
 require('./models');
@@ -22,6 +25,8 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/courses', courseRoutes);
+app.use('/api/cart', cartRoutes);
+app.use('/api/orders', orderRoutes);
 
 // Basic route
 app.get('/', (req, res) => {
@@ -49,6 +54,13 @@ const startServer = async () => {
         // In production, use migrations instead of sync({ alter: true })
         await sequelize.sync({ force: false });
         console.log('✅ Models synchronized with database.');
+
+        await autoConfirmPendingOrders();
+        setInterval(() => {
+            autoConfirmPendingOrders().catch((error) => {
+                console.error('❌ Auto-confirm job failed:', error.message);
+            });
+        }, 5 * 60 * 1000);
 
         app.listen(PORT, () => {
             console.log(`🚀 Server is running on port ${PORT}`);

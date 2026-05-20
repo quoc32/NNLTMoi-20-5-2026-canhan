@@ -1,33 +1,33 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Bell, BookOpen, LogOut, User as UserIcon } from 'lucide-react';
+import { Search, Bell, BookOpen, LogOut, ShoppingCart, Package, UserCircle2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { useAuth } from '../context/AuthContext';
+import { getCart } from '../services/api';
 
 const Navbar = () => {
     const navigate = useNavigate();
-    const [user, setUser] = useState(null);
-    const token = localStorage.getItem('token');
+    const { user, logout } = useAuth();
+    const [cartCount, setCartCount] = useState(0);
 
     useEffect(() => {
-        const fetchProfile = async () => {
-            if (!token) return;
+        const fetchCartCount = async () => {
+            if (!user) {
+                setCartCount(0);
+                return;
+            }
+
             try {
-                const res = await axios.get('http://localhost:5000/api/users/profile', {
-                    headers: { Authorization: `Bearer ${token}` }
-                });
-                setUser(res.data.data);
-            } catch (err) {
-                console.error('Auth error:', err);
-                localStorage.removeItem('token');
-                setUser(null);
+                const res = await getCart();
+                setCartCount(res.data.data?.itemCount || 0);
+            } catch (error) {
+                setCartCount(0);
             }
         };
-        fetchProfile();
-    }, [token]);
+        fetchCartCount();
+    }, [user]);
 
     const handleLogout = () => {
-        localStorage.removeItem('token');
-        setUser(null);
+        logout();
         navigate('/login');
     };
 
@@ -62,6 +62,21 @@ const Navbar = () => {
                                 <BookOpen className="w-5 h-5" />
                                 <span className="hidden lg:block">Khóa học của tôi</span>
                             </Link>
+
+                            <Link to="/cart" className="relative flex items-center gap-2 text-gray-600 hover:text-indigo-600 transition-colors font-medium">
+                                <ShoppingCart className="w-5 h-5" />
+                                <span className="hidden lg:block">Giỏ hàng</span>
+                                {cartCount > 0 && (
+                                    <span className="absolute -top-2 -right-2 min-w-5 h-5 px-1.5 rounded-full bg-indigo-600 text-white text-[10px] flex items-center justify-center font-bold">
+                                        {cartCount}
+                                    </span>
+                                )}
+                            </Link>
+
+                            <Link to="/orders" className="flex items-center gap-2 text-gray-600 hover:text-indigo-600 transition-colors font-medium">
+                                <Package className="w-5 h-5" />
+                                <span className="hidden lg:block">Đơn hàng</span>
+                            </Link>
                             
                             <button className="relative text-gray-600 hover:text-indigo-600 transition-colors">
                                 <Bell className="w-6 h-6" />
@@ -82,7 +97,7 @@ const Navbar = () => {
                                     {user.avatar ? (
                                         <img src={user.avatar} alt="avatar" className="w-full h-full object-cover" />
                                     ) : (
-                                        <UserIcon className="w-5 h-5 text-indigo-400" />
+                                        <UserCircle2 className="w-5 h-5 text-indigo-400" />
                                     )}
                                 </div>
                                 

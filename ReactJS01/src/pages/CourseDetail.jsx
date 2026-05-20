@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { 
-    Users, Star, Clock, Calendar, ChevronRight, 
+    Users, Star, Clock, ChevronRight, 
     PlayCircle, CheckCircle2, ShoppingCart, Info, 
     Share2, Heart, ArrowRight
 } from 'lucide-react';
@@ -14,13 +14,17 @@ import 'swiper/css/pagination';
 import Navbar from '../components/Navbar';
 import CourseCard from '../components/CourseCard';
 import { getCourseDetails } from '../utils/api';
+import { addCartItem } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 const CourseDetail = () => {
     const navigate = useNavigate();
     const { id } = useParams();
+    const { user } = useAuth();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [duration, setDuration] = useState(1); // 1, 6, 12 months
+    const [actionLoading, setActionLoading] = useState(false);
+    const [notice, setNotice] = useState('');
 
     useEffect(() => {
         const fetchData = async () => {
@@ -40,6 +44,28 @@ const CourseDetail = () => {
     if (!data) return <div className="min-h-screen flex items-center justify-center">Course not found</div>;
 
     const { course, similarCourses } = data;
+    const discountedPrice = Number(course.price) * (1 - course.discount / 100);
+
+    const handleAddToCart = async (goToCheckout = false) => {
+        if (!user) {
+            navigate('/login');
+            return;
+        }
+
+        setActionLoading(true);
+        setNotice('');
+        try {
+            await addCartItem({ courseId: course.id, quantity: 1 });
+            setNotice('Đã thêm khóa học vào giỏ hàng');
+            if (goToCheckout) {
+                navigate('/checkout');
+            }
+        } catch (error) {
+            setNotice(error.response?.data?.message || 'Không thể thêm vào giỏ hàng');
+        } finally {
+            setActionLoading(false);
+        }
+    };
 
     // Group lessons by chapter
     const chapters = course.lessons?.reduce((acc, lesson) => {
@@ -175,11 +201,11 @@ const CourseDetail = () => {
                             <div className="mb-8">
                                 <div className="flex items-end gap-3 mb-2">
                                     <span className="text-4xl font-black text-indigo-600">
-                                        {(course.price * (1 - course.discount/100) * duration).toLocaleString('vi-VN')}đ
+                                        {discountedPrice.toLocaleString('vi-VN')}đ
                                     </span>
                                     {course.discount > 0 && (
                                         <span className="text-lg text-gray-400 line-through mb-1">
-                                            {(Number(course.price) * duration).toLocaleString('vi-VN')}đ
+                                            {Number(course.price).toLocaleString('vi-VN')}đ
                                         </span>
                                     )}
                                 </div>
@@ -188,36 +214,21 @@ const CourseDetail = () => {
                                 </div>
                             </div>
 
-                            {/* Duration Selector */}
-                            <div className="mb-10">
-                                <p className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
-                                    <Calendar className="w-4 h-4 text-indigo-500" />
-                                    Thời hạn gia hạn gói học
-                                </p>
-                                <div className="grid grid-cols-3 gap-3">
-                                    {[1, 6, 12].map(m => (
-                                        <button 
-                                            key={m}
-                                            onClick={() => setDuration(m)}
-                                            className={`py-3 px-2 rounded-2xl border-2 transition-all font-bold text-sm ${
-                                                duration === m 
-                                                ? 'border-indigo-600 bg-indigo-50 text-indigo-600 shadow-lg shadow-indigo-200' 
-                                                : 'border-gray-100 text-gray-500 hover:border-indigo-200'
-                                            }`}
-                                        >
-                                            {m} Tháng
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
                             <div className="space-y-4">
                                 <button 
-                                    onClick={() => navigate(`/learn/${course.id}`)}
-                                    className="w-full bg-indigo-600 text-white font-bold py-5 rounded-2xl shadow-xl shadow-indigo-600/30 hover:bg-indigo-700 transition-all flex items-center justify-center gap-3 text-lg"
+                                    onClick={() => handleAddToCart(true)}
+                                    disabled={actionLoading}
+                                    className="w-full bg-indigo-600 text-white font-bold py-5 rounded-2xl shadow-xl shadow-indigo-600/30 hover:bg-indigo-700 transition-all flex items-center justify-center gap-3 text-lg disabled:opacity-60"
                                 >
                                     <ShoppingCart className="w-6 h-6" />
-                                    Đăng ký học ngay
+                                    {actionLoading ? 'Đang xử lý...' : 'Mua ngay COD'}
+                                </button>
+                                <button
+                                    onClick={() => handleAddToCart(false)}
+                                    disabled={actionLoading}
+                                    className="w-full bg-white text-gray-900 font-bold py-5 rounded-2xl border-2 border-gray-200 hover:border-indigo-600 hover:text-indigo-600 transition-all flex items-center justify-center gap-3 disabled:opacity-60"
+                                >
+                                    Thêm vào giỏ hàng
                                 </button>
                                 <div className="grid grid-cols-2 gap-4">
                                     <button className="flex items-center justify-center gap-2 py-4 rounded-2xl border border-gray-200 font-bold text-gray-700 hover:bg-gray-50 transition-all">
@@ -230,6 +241,12 @@ const CourseDetail = () => {
                                     </button>
                                 </div>
                             </div>
+
+                            {notice && (
+                                <div className="mt-6 rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm font-medium text-indigo-900">
+                                    {notice}
+                                </div>
+                            )}
 
                             <div className="mt-8 pt-8 border-t border-gray-100">
                                 <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-2xl border border-gray-100">

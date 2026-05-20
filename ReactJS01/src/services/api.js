@@ -36,4 +36,16 @@ api.interceptors.response.use(
     }
 );
 
+export const getCart = () => api.get('/cart');
+export const addCartItem = (payload) => api.post('/cart/items', payload);
+export const updateCartItem = (itemId, payload) => api.patch(`/cart/items/${itemId}`, payload);
+export const removeCartItem = (itemId) => api.delete(`/cart/items/${itemId}`);
+export const clearCart = () => api.delete('/cart');
+
+export const checkoutCart = (payload) => api.post('/orders/checkout', payload);
+export const getOrders = () => api.get('/orders');
+export const getOrderDetail = (orderId) => api.get(`/orders/${orderId}`);
+export const cancelOrder = (orderId, payload = {}) => api.patch(`/orders/${orderId}/cancel`, payload);
+export const updateOrderStatus = (orderId, payload) => api.patch(`/orders/${orderId}/status`, payload);
+
 export default api;
